@@ -4,11 +4,25 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 import {StereoEffect} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/effects/StereoEffect.js/+esm';
 const r=new THREE.WebGLRenderer({antialias:true});
 document.body.append(r.domElement);
-const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(70,1,.1,100);
-for(let i=0;i<8;i++){
-  const c=new THREE.Mesh(new THREE.BoxGeometry(.7,.7,.7),new THREE.MeshNormalMaterial());
-  const a=i*Math.PI/4; c.position.set(Math.sin(a)*4,0,-Math.cos(a)*4); scene.add(c);
+const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(70,1,.1,100), menu=new THREE.Group();
+const dot=new THREE.Mesh(new THREE.CircleGeometry(.015,16),new THREE.MeshBasicMaterial({depthTest:false}));
+dot.position.z=-2; dot.renderOrder=1; cam.add(dot); scene.add(cam,menu);
+let video;
+function button(text,color,x,act){
+  const c=document.createElement('canvas'); c.width=c.height=256;
+  const g=c.getContext('2d'); g.fillStyle=color; g.beginPath(); g.arc(128,128,126,0,7); g.fill();
+  g.fillStyle='#fff'; g.font='bold 52px system-ui'; g.textAlign='center'; g.fillText(text,128,146);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(.9,.9),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true}));
+  m.position.set(x,0,-3); m.userData.act=act; menu.add(m);
 }
+button('YouTube','#e11d48',-1.1,()=>location.href='https://m.youtube.com');
+button('Claude','#c2410c',0,()=>location.href='https://claude.ai');
+button('كاميرا','#2563eb',1.1,()=>{
+  if(!video)return;
+  const c=document.createElement('canvas'); c.width=video.videoWidth; c.height=video.videoHeight;
+  c.getContext('2d').drawImage(video,0,0);
+  const a=document.createElement('a'); a.href=c.toDataURL('image/jpeg'); a.download='photo.jpg'; a.click();
+});
 const eyes=new StereoEffect(r);
 const resize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();eyes.setSize(innerWidth,innerHeight)};
 addEventListener('resize',resize); resize();
@@ -18,17 +32,28 @@ addEventListener('deviceorientation',o=>{
   e.set(o.beta*d,o.alpha*d,-o.gamma*d,'YXZ');
   cam.quaternion.setFromEuler(e).multiply(fix).multiply(q.setFromAxisAngle(z,-screen.orientation.angle*d));
 });
-let on=false;
+const ray=new THREE.Raycaster(), center=new THREE.Vector2();
+const looking=()=>{ray.setFromCamera(center,cam);return ray.intersectObjects(menu.children)[0]?.object};
+const recenter=()=>{const f=cam.getWorldDirection(new THREE.Vector3());menu.rotation.y=Math.atan2(-f.x,-f.z)};
+let on=false, target, since=0;
 onclick=async()=>{
-  document.documentElement.requestFullscreen().catch(()=>{});
-  if(on)return; on=true;
+  try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch(err){}
+  const hit=looking();
+  if(on){hit?hit.userData.act():recenter();return}
+  on=true; recenter();
   try{
-    const v=document.createElement('video'); v.muted=v.playsInline=true;
-    v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
-    await v.play();
-    const t=new THREE.VideoTexture(v); t.colorSpace=THREE.SRGBColorSpace; scene.background=t;
+    video=document.createElement('video'); video.muted=video.playsInline=true;
+    video.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    await video.play();
+    const t=new THREE.VideoTexture(video); t.colorSpace=THREE.SRGBColorSpace; scene.background=t;
   }catch(err){on=false;alert('الكاميرا: '+err.name)}
 };
-r.setAnimationLoop(()=>eyes.render(scene,cam));
+r.setAnimationLoop(now=>{
+  const hit=on?looking():null;
+  if(hit!==target){target?.scale.setScalar(1);target=hit;since=now}
+  if(hit){hit.scale.setScalar(1+Math.min((now-since)/2000,1)*.3);
+    if(now-since>2000){since=Infinity;hit.userData.act()}}
+  eyes.render(scene,cam);
+});
 </script>
 </body>
