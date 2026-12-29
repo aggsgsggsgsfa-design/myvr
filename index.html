@@ -5,11 +5,23 @@ import {StereoEffect} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
 const r=new THREE.WebGLRenderer({antialias:true});
 document.body.append(r.domElement);
 const scene=new THREE.Scene();
-const cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,100);
-const cube=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshNormalMaterial());
-cube.position.z=-3; scene.add(cube);
+const cam=new THREE.PerspectiveCamera(70,1,.1,100);
+for(let i=0;i<8;i++){
+  const c=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshNormalMaterial());
+  const a=i*Math.PI/4;
+  c.position.set(Math.sin(a)*4,0,-Math.cos(a)*4);
+  scene.add(c);
+}
 const eyes=new StereoEffect(r);
-eyes.setSize(innerWidth,innerHeight);
-r.setAnimationLoop(()=>{cube.rotation.y+=.01; eyes.render(scene,cam)});
+const resize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();eyes.setSize(innerWidth,innerHeight)};
+addEventListener('resize',resize); resize();
+const e=new THREE.Euler(), fix=new THREE.Quaternion(-Math.SQRT1_2,0,0,Math.SQRT1_2), z=new THREE.Vector3(0,0,1), q=new THREE.Quaternion(), d=Math.PI/180;
+addEventListener('deviceorientation',o=>{
+  if(o.alpha===null)return;
+  e.set(o.beta*d,o.alpha*d,-o.gamma*d,'YXZ');
+  cam.quaternion.setFromEuler(e).multiply(fix).multiply(q.setFromAxisAngle(z,-screen.orientation.angle*d));
+});
+onclick=()=>document.documentElement.requestFullscreen();
+r.setAnimationLoop(()=>eyes.render(scene,cam));
 </script>
 </body>
