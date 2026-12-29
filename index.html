@@ -1,16 +1,13 @@
-<body style="margin:0">
+<body style="margin:0;overflow:hidden">
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import {StereoEffect} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/effects/StereoEffect.js/+esm';
 const r=new THREE.WebGLRenderer({antialias:true});
 document.body.append(r.domElement);
-const scene=new THREE.Scene();
-const cam=new THREE.PerspectiveCamera(70,1,.1,100);
+const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(70,1,.1,100);
 for(let i=0;i<8;i++){
-  const c=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshNormalMaterial());
-  const a=i*Math.PI/4;
-  c.position.set(Math.sin(a)*4,0,-Math.cos(a)*4);
-  scene.add(c);
+  const c=new THREE.Mesh(new THREE.BoxGeometry(.7,.7,.7),new THREE.MeshNormalMaterial());
+  const a=i*Math.PI/4; c.position.set(Math.sin(a)*4,0,-Math.cos(a)*4); scene.add(c);
 }
 const eyes=new StereoEffect(r);
 const resize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();eyes.setSize(innerWidth,innerHeight)};
@@ -21,7 +18,17 @@ addEventListener('deviceorientation',o=>{
   e.set(o.beta*d,o.alpha*d,-o.gamma*d,'YXZ');
   cam.quaternion.setFromEuler(e).multiply(fix).multiply(q.setFromAxisAngle(z,-screen.orientation.angle*d));
 });
-onclick=()=>document.documentElement.requestFullscreen();
+let on=false;
+onclick=async()=>{
+  document.documentElement.requestFullscreen().catch(()=>{});
+  if(on)return; on=true;
+  try{
+    const v=document.createElement('video'); v.muted=v.playsInline=true;
+    v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    await v.play();
+    const t=new THREE.VideoTexture(v); t.colorSpace=THREE.SRGBColorSpace; scene.background=t;
+  }catch(err){on=false;alert('الكاميرا: '+err.name)}
+};
 r.setAnimationLoop(()=>eyes.render(scene,cam));
 </script>
 </body>
