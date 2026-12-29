@@ -1,0 +1,15 @@
+<body style="margin:0">
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {StereoEffect} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/effects/StereoEffect.js/+esm';
+const r=new THREE.WebGLRenderer({antialias:true});
+document.body.append(r.domElement);
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,100);
+const cube=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshNormalMaterial());
+cube.position.z=-3; scene.add(cube);
+const eyes=new StereoEffect(r);
+eyes.setSize(innerWidth,innerHeight);
+r.setAnimationLoop(()=>{cube.rotation.y+=.01; eyes.render(scene,cam)});
+</script>
+</body>
